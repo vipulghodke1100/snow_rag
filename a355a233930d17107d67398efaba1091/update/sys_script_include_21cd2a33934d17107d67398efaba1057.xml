@@ -54,12 +54,31 @@ ReleaseIntelligenceAjax.prototype = Object.extendsObject(global.AbstractAjaxProc
           'change_description, reason_for_change, new_navigation_path, alternative_solution, instance_findings; ' +
           'plus cited_context_numbers (array of integers) and confidence ("high", "medium" or "low").';
 
-        result = new RIGemini().generateJSON(prompt);
-        // build source links from our own data, never from LLM-written URLs
-        result.sources = (result.cited_context_numbers || []).map(function (n) {
-          var c = chunks[n - 1];
-          return c ? { release: c.release, doc: c.doc, page: c.page, url: c.url } : null;
-        }).filter(function (x) { return x; });
+                try {
+        //   result = new RIGemini().generateJSON(prompt);
+          result = new RILLM().generateJSON(prompt);
+          result.sources = (result.cited_context_numbers || []).map(function (n) {
+            var c = chunks[n - 1];
+            return c ? { release: c.release, doc: c.doc, page: c.page, url: c.url } : null;
+          }).filter(function (x) { return x; });
+        } catch (llmErr) {
+          gs.warn('ReleaseIntelligence: LLM unavailable, showing excerpts. ' + llmErr);
+          var top = chunks[0];
+          result = {
+            search_term: query,
+            release_information: top.release,
+            change_description: 'The AI summary is temporarily unavailable. Closest release-note excerpt (page ' +
+              top.page + '): ' + top.content.substring(0, 600),
+            reason_for_change: 'Not documented',
+            new_navigation_path: 'Not documented',
+            alternative_solution: 'Not documented',
+            instance_findings: facts.join(' '),
+            confidence: 'low',
+            sources: chunks.slice(0, 3).map(function (c) {
+              return { release: c.release, doc: c.doc, page: c.page, url: c.url };
+            })
+          };
+        }
         result.diagnostics = facts;
       }
     } catch (e) {
@@ -86,13 +105,13 @@ ReleaseIntelligenceAjax.prototype = Object.extendsObject(global.AbstractAjaxProc
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-12-16 06:47:12</sys_created_on>
         <sys_id>21cd2a33934d17107d67398efaba1057</sys_id>
-        <sys_mod_count>3</sys_mod_count>
+        <sys_mod_count>5</sys_mod_count>
         <sys_name>ReleaseIntelligenceAjax </sys_name>
         <sys_package display_value="snow_rag" source="x_2315923_snow_rag">a355a233930d17107d67398efaba1091</sys_package>
         <sys_policy>read</sys_policy>
         <sys_scope display_value="snow_rag">a355a233930d17107d67398efaba1091</sys_scope>
         <sys_update_name>sys_script_include_21cd2a33934d17107d67398efaba1057</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-16 11:25:17</sys_updated_on>
+        <sys_updated_on>2026-12-21 11:37:35</sys_updated_on>
     </sys_script_include>
 </record_update>

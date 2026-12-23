@@ -13,43 +13,31 @@
 RIRetriever.prototype = {
   initialize: function () {},
 
-  _cos: function (a, b) {
-    if (!a || !b || a.length !== b.length) return 0;
-    var d = 0, na = 0, nb = 0;
-    for (var i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-    return d / (Math.sqrt(na) * Math.sqrt(nb) + 1e-9);
-  },
-
-  // skipThreshold = true is for tuning in Scripts - Background
   retrieve: function (query, k, skipThreshold) {
     k = k || 6;
     var qv = new RIGemini().embedQuery(query);
-    var q = query.toLowerCase().trim();
-    var minScore = parseFloat(gs.getProperty('min_score', '0.5'));
-    var scored = [];
+    var url = (gs.getProperty('x_2315923_snow_rag.supabase.url') || '').trim().replace(/\/$/, '');
+    var key = (gs.getProperty('x_2315923_snow_rag.supabase.key') || '').trim();
+    var minScore = parseFloat(gs.getProperty('ri.min_score', '0.5'));
+    if (!url || !key) throw 'Supabase URL or key property is empty';
 
-    var gr = new GlideRecord('x_2315923_snow_rag_rel_chunk');
-    gr.addNotNullQuery('embedding');
-    gr.query();
-    while (gr.next()) {
-      var vec;
-      try { vec = JSON.parse(gr.getValue('embedding')); } catch (e) { continue; }
-      var content = gr.getValue('content') || '';
-      var score = this._cos(qv, vec);
-      if (content.toLowerCase().indexOf(q) > -1) score += 0.08;   // exact phrase boost
-      scored.push({
-        score: score,
-        release: gr.getValue('release'),
-        doc: gr.getValue('doc_name'),
-        page: gr.getValue('page'),
-        title: gr.getValue('title'),
-        content: content,
-        url: gr.getValue('source_url')
-      });
-    }
-    scored.sort(function (a, b) { return b.score - a.score; });
-    var top = scored.slice(0, k);
-    return skipThreshold ? top : top.filter(function (s) { return s.score >= minScore; });
+    var r = new sn_ws.RESTMessageV2();
+    r.setEndpoint(url + '/rest/v1/rpc/match_chunks');
+    r.setHttpMethod('POST');
+    r.setRequestHeader('Content-Type', 'application/json');
+    r.setRequestHeader('apikey', key);
+    if (key.indexOf('eyJ') === 0) r.setRequestHeader('Authorization', 'Bearer ' + key);  // legacy keys only
+    r.setRequestBody(JSON.stringify({ query_embedding: qv, match_count: k }));
+    r.setHttpTimeout(40000);
+    var res = r.execute();
+    if (res.getStatusCode() != 200)
+      throw 'Supabase HTTP ' + res.getStatusCode() + ': ' + String(res.getBody()).substring(0, 300);
+
+    var out = JSON.parse(res.getBody()).map(function (p) {
+      return { score: p.similarity, release: p.release, doc: p.doc_name, page: p.page,
+               title: p.title, content: p.content, url: p.source_url };
+    });
+    return skipThreshold ? out : out.filter(function (x) { return x.score >= minScore; });
   },
   type: 'RIRetriever'
 };]]></script>
@@ -57,13 +45,13 @@ RIRetriever.prototype = {
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-12-16 06:38:29</sys_created_on>
         <sys_id>63eb267f930d17107d67398efaba10b4</sys_id>
-        <sys_mod_count>2</sys_mod_count>
+        <sys_mod_count>3</sys_mod_count>
         <sys_name>RIRetriever</sys_name>
         <sys_package display_value="snow_rag" source="x_2315923_snow_rag">a355a233930d17107d67398efaba1091</sys_package>
         <sys_policy>read</sys_policy>
         <sys_scope display_value="snow_rag">a355a233930d17107d67398efaba1091</sys_scope>
         <sys_update_name>sys_script_include_63eb267f930d17107d67398efaba10b4</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-16 08:44:52</sys_updated_on>
+        <sys_updated_on>2026-12-21 11:04:23</sys_updated_on>
     </sys_script_include>
 </record_update>

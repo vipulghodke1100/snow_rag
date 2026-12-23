@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_2315923_snow_rag.RIGroq</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>RIGroq</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var RIGroq = Class.create();
+RIGroq.prototype = {
+  initialize: function () {
+    this.key = (gs.getProperty('x_2315923_snow_rag.groq.api_key') || '').trim();
+    this.model = (gs.getProperty('x_2315923_snow_rag.groq.model') || '').trim();
+    this.timeout = parseInt(gs.getProperty('x_2315923_snow_rag.groq.timeout_ms', '20000'), 10);
+  },
+
+  _call: function (prompt, jsonMode) {
+    var body = {
+      model: this.model,
+      temperature: 0.1,
+      messages: [{ role: 'user', content: prompt }]
+    };
+    if (jsonMode) body.response_format = { type: 'json_object' };
+
+    var r = new sn_ws.RESTMessageV2();
+    r.setEndpoint('https://api.groq.com/openai/v1/chat/completions');
+    r.setHttpMethod('POST');
+    r.setRequestHeader('Content-Type', 'application/json');
+    r.setRequestHeader('Authorization', 'Bearer ' + this.key);
+    r.setRequestBody(JSON.stringify(body));
+    r.setHttpTimeout(this.timeout);
+    return r.execute();
+  },
+
+  generateJSON: function (prompt) {
+    if (!this.key) throw 'Groq API key property (ri.groq.api_key) is empty';
+    if (!this.model) throw 'Groq model property (ri.groq.model) is empty';
+
+    var res = this._call(prompt, true);
+	gs.info("groq res: " + JSON.stringify(res.getBody()));
+    var code = res.getStatusCode();
+    // some models reject JSON mode: retry once without it
+    if (code == 400 && String(res.getBody()).indexOf('response_format') > -1) {
+      res = this._call(prompt, false);
+      code = res.getStatusCode();
+    }
+    if (code != 200)
+      throw 'Groq HTTP ' + code + ': ' + String(res.getBody()).substring(0, 300);
+
+    var txt = JSON.parse(res.getBody()).choices[0].message.content || '';
+    txt = txt.replace(/^\s*```json\s*/i, '').replace(/```\s*$/, '').trim();
+    return JSON.parse(txt);
+  },
+  type: 'RIGroq'
+};]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-21 11:32:18</sys_created_on>
+        <sys_id>6b9f91e1935d13507d67398efaba10fb</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>RIGroq</sys_name>
+        <sys_package display_value="snow_rag" source="x_2315923_snow_rag">a355a233930d17107d67398efaba1091</sys_package>
+        <sys_policy>read</sys_policy>
+        <sys_scope display_value="snow_rag">a355a233930d17107d67398efaba1091</sys_scope>
+        <sys_update_name>sys_script_include_6b9f91e1935d13507d67398efaba10fb</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-21 11:43:24</sys_updated_on>
+    </sys_script_include>
+</record_update>

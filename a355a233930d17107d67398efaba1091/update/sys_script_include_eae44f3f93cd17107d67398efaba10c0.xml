@@ -15,7 +15,7 @@ RIGemini.prototype = {
     this.key = gs.getProperty('x_2315923_snow_rag.gemini.api_key');
     this.genModel = gs.getProperty('x_2315923_snow_rag.gemini.gen_model');
     this.embModel = gs.getProperty('x_2315923_snow_rag.gemini.embed_model', 'gemini-embedding-001');
-    this.dims = 256;
+    this.dims = 768;
     this.base = 'https://generativelanguage.googleapis.com/v1beta/models/';
   },
 
@@ -29,7 +29,7 @@ RIGemini.prototype = {
     r.setRequestBody(JSON.stringify(body));
     r.setHttpTimeout(40000);
     var res = r.execute();
-	gs.info("GEMINI response: "+JSON.stringify(res));
+	// gs.info("GEMINI response: "+ res.getBody());
     var code = res.getStatusCode();
     if (code != 200) throw 'Gemini HTTP ' + code + ': ' + String(res.getBody()).substring(0, 300);
     return JSON.parse(res.getBody());
@@ -44,15 +44,29 @@ RIGemini.prototype = {
     return out.embedding.values;
   },
 
-  generateJSON: function (prompt) {
-    var out = this._post(this.genModel + ':generateContent', {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-    });
-    var parts = out.candidates[0].content.parts || [];
-    var txt = parts.map(function (p) { return p.text || ''; }).join('')
-      .replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-    return JSON.parse(txt);
+    generateJSON: function (prompt) {
+    var models = [this.genModel]
+      .concat((gs.getProperty('x_2315923_snow_rag.gemini.gen_model_fallback', '') || '').split(','))
+      .map(function (m) { return (m || '').trim(); })
+      .filter(function (m) { return m; });
+    var lastErr = 'No generation model configured';
+    for (var i = 0; i < models.length; i++) {
+      try {
+        var out = this._post(models[i] + ':generateContent', {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+        }, 20000);
+        var parts = out.candidates[0].content.parts || [];
+        var txt = parts.map(function (p) { return p.text || ''; }).join('')
+          .replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+        return JSON.parse(txt);
+      } catch (e) {
+        lastErr = e;
+        var m = String(e);
+        if (m.indexOf('HTTP 503') < 0 && m.indexOf('HTTP 429') < 0 && m.indexOf('HTTP 500') < 0) break;  // only retry on overload
+      }
+    }
+    throw lastErr;
   },
   type: 'RIGemini'
 };]]></script>
@@ -60,13 +74,13 @@ RIGemini.prototype = {
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-12-16 08:24:59</sys_created_on>
         <sys_id>eae44f3f93cd17107d67398efaba10c0</sys_id>
-        <sys_mod_count>4</sys_mod_count>
+        <sys_mod_count>8</sys_mod_count>
         <sys_name>RIGemini</sys_name>
         <sys_package display_value="snow_rag" source="x_2315923_snow_rag">a355a233930d17107d67398efaba1091</sys_package>
         <sys_policy>read</sys_policy>
         <sys_scope display_value="snow_rag">a355a233930d17107d67398efaba1091</sys_scope>
         <sys_update_name>sys_script_include_eae44f3f93cd17107d67398efaba10c0</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-16 11:16:00</sys_updated_on>
+        <sys_updated_on>2026-12-21 11:18:51</sys_updated_on>
     </sys_script_include>
 </record_update>
